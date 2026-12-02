@@ -6,6 +6,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- With *Switch connection per window* on, a SQL window restored on a
+  saved connection that isn't open connects it when it runs a statement,
+  with the password from the keychain, and then runs the statement; the
+  Connect dialog opens on that connection only when it has no saved
+  password. The toolbar offers *Connect <name>* for such a window. Before,
+  Execute opened the dialog on the last connection used, so each
+  window's connection had to be picked again after every start (#499).
+
 ## [0.17.0] - 2026-11-27
 
 ### Added

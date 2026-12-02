@@ -888,6 +888,14 @@ impl ConnectDialog {
         self.connecting = true;
     }
 
+    /// As [`Self::connecting_to`], for the saved connection `profile`: should
+    /// it fail, the dialog opens on it (#499).
+    pub fn connecting_to_saved(&mut self, profile: ConnectionProfile, passwords: &Passwords) {
+        let name = profile.display_name();
+        self.connecting_to(profile, passwords);
+        self.editing = Some(name);
+    }
+
     pub fn connected(&mut self) {
         self.open = false;
         self.connecting = false;

@@ -136,6 +136,10 @@ pub struct DbCraftApp {
     last_profile: Option<ConnectionProfile>,
     /// Connection the connect dialog is currently opening.
     connecting: Option<String>,
+    /// A SQL window's Execute waiting for its saved connection to open
+    /// (#499): the connection, the window and whether it ran the current
+    /// statement only.
+    run_on_connect: Option<(String, DocId, bool)>,
     /// The active connection: the toolbar, object browser, status bar, new
     /// windows and SQL windows use it, unless windows switch connections on
     /// their own (Settings → Query). Program windows and object views keep
@@ -265,6 +269,7 @@ impl DbCraftApp {
             routes: HashMap::new(),
             last_profile: None,
             connecting: None,
+            run_on_connect: None,
             active: None,
             windows_switched: false,
             known_hosts,
@@ -3327,6 +3332,16 @@ impl DbCraftApp {
                 self.docs.get_mut(&id).expect("doc").connection = Some(name);
                 return self.execute(id, current_only);
             }
+            // A window on a saved connection that isn't open, restored with
+            // the workspace, opens it and runs once it's up (#499).
+            if let Some(name) = self.docs.get(&id).and_then(|d| d.connection.clone())
+                && let Some(connecting) = self.connect_saved(&name)
+            {
+                if connecting {
+                    self.run_on_connect = Some((name, id, current_only));
+                }
+                return;
+            }
             self.connect_dialog.show(self.last_profile.as_ref());
             return;
         }
@@ -3595,6 +3610,75 @@ impl DbCraftApp {
         self.connect_dialog
             .connecting_to(request.profile.clone(), &request.passwords);
         self.connect(request);
+    }
+
+    /// Opens the saved connection `name` of a window whose connection isn't
+    /// open (#499): at once with the password from the keychain (or none,
+    /// for SQLite), else the Connect dialog shows it to enter one. `None`
+    /// without such a saved connection; `Some(true)` when it is (being)
+    /// connected, after the connection being opened now if there is one;
+    /// `Some(false)` when the dialog asks for the password.
+    fn connect_saved(&mut self, name: &str) -> Option<bool> {
+        if self.conns.get(name).is_some() {
+            return Some(true);
+        }
+        let profile = self
+            .saved
+            .profiles
+            .iter()
+            .find(|p| p.display_name() == name)?
+            .clone();
+        if self.connecting.is_some() {
+            // One at a time: this one follows (see `connected_saved`).
+            return Some(true);
+        }
+        let database = if profile.kind == dbcraft_config::DbKind::Sqlite {
+            Some(String::new())
+        } else if profile.save_password {
+            secrets::load(name)
+        } else {
+            None
+        };
+        let Some(database) = database else {
+            self.connect_dialog.show(Some(&profile));
+            return Some(false);
+        };
+        let ssh = if profile.save_password {
+            secrets::load_ssh(name).unwrap_or_default()
+        } else {
+            String::new()
+        };
+        let passwords = Passwords { database, ssh };
+        // Failing, the dialog opens on it with the error, as on start.
+        self.connect_dialog
+            .connecting_to_saved(profile.clone(), &passwords);
+        self.connect(ConnectRequest {
+            profile,
+            passwords,
+            save_profile: false,
+            previous: None,
+        });
+        Some(true)
+    }
+
+    /// A connection opened by the Connect dialog or [`Self::connect_saved`]
+    /// is up: runs what waited for it, or opens the next one it waits for.
+    fn connected_saved(&mut self) {
+        let Some((wanted, id, current_only)) = self.run_on_connect.take() else {
+            return;
+        };
+        if !self.docs.contains_key(&id) {
+            return;
+        }
+        match self.conns.get(&wanted) {
+            Some(c) if c.is_connected() => self.execute(id, current_only),
+            Some(_) => self.run_on_connect = Some((wanted, id, current_only)),
+            None => {
+                if self.connect_saved(&wanted) == Some(true) {
+                    self.run_on_connect = Some((wanted, id, current_only));
+                }
+            }
+        }
     }
 
     fn connect(&mut self, request: ConnectRequest) {
@@ -3903,6 +3987,7 @@ impl DbCraftApp {
                         let effects = self.docs.get_mut(&id).expect("doc").on_attach(dialect);
                         self.apply(Some(id), effects);
                     }
+                    self.connected_saved();
                 }
             }
             // Opening a lost main session again failed: the connection
@@ -3926,6 +4011,8 @@ impl DbCraftApp {
                 self.conns.close(name);
                 if self.connecting.as_deref() == Some(name) {
                     self.connecting = None;
+                    // The dialog shows why; Execute runs again once connected.
+                    self.run_on_connect = None;
                     if let Some(key) = &e.host_key {
                         self.connect_dialog
                             .failed_host_key(e.to_string(), (**key).clone());
@@ -4400,9 +4487,30 @@ impl DbCraftApp {
             ));
             ui.separator();
 
-            // The focused window's connection.
-            match conn {
-                None => {
+            // The focused window's connection: a SQL window's saved one that
+            // isn't open, restored with the workspace, is connected from
+            // here (#499).
+            let closed = focused
+                .filter(|_| is_sql)
+                .and_then(|d| d.connection.as_deref())
+                .filter(|c| {
+                    self.conns.get(c).is_none()
+                        && self.saved.profiles.iter().any(|p| p.display_name() == *c)
+                });
+            match (closed, conn) {
+                (Some(name), _) => {
+                    if tool_button(
+                        ui,
+                        Icon::Connect,
+                        &format!("Connect {name}"),
+                        "Connect this window's saved connection",
+                        Ok(()),
+                        Emphasis::Primary,
+                    ) {
+                        choice = Some(ConnectionChoice::Saved(name.to_owned()));
+                    }
+                }
+                (None, None) => {
                     if tool_button(
                         ui,
                         Icon::Connect,
@@ -4414,7 +4522,7 @@ impl DbCraftApp {
                         commands.push(Command::Connect);
                     }
                 }
-                Some(conn) => {
+                (None, Some(conn)) => {
                     let name = conn.name();
                     let color =
                         connection_color(&conn.profile).unwrap_or(ui.visuals().text_color());
@@ -5402,6 +5510,9 @@ impl eframe::App for DbCraftApp {
         match toolbar_choice {
             Some(ConnectionChoice::Window(id, connection)) => self.rebind(id, connection),
             Some(ConnectionChoice::Active(connection)) => self.activate(connection),
+            Some(ConnectionChoice::Saved(connection)) => {
+                self.connect_saved(&connection);
+            }
             None => {}
         }
         for id in closed {
@@ -5678,6 +5789,12 @@ impl DbCraftApp {
 
     pub fn test_saved_profiles(&self) -> &[ConnectionProfile] {
         &self.saved.profiles
+    }
+
+    /// Saved connections, with the Connect dialog closed.
+    pub fn test_set_saved(&mut self, profiles: Vec<ConnectionProfile>) {
+        self.saved.profiles = profiles;
+        self.connect_dialog.open = false;
     }
 
     pub fn test_close_connect(&mut self) {
@@ -6171,6 +6288,8 @@ enum ConnectionChoice {
     Window(DocId, String),
     /// The active connection.
     Active(String),
+    /// A saved connection to open, the focused window's (#499).
+    Saved(String),
 }
 
 struct Viewer<'a> {

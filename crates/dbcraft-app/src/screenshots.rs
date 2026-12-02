@@ -11749,6 +11749,49 @@ fn execute_after_disconnecting_its_connection() {
     assert_eq!(window.state.results.len(), 1, "the query ran");
 }
 
+/// A SQL window on a saved connection that isn't open, as restored with
+/// the workspace, offers it in the toolbar, and Execute connects it and
+/// runs the statement, without the Connect dialog (#499).
+#[test]
+fn execute_connects_the_windows_saved_connection() {
+    let path = std::env::temp_dir().join(format!("dbcraft-saved-{}.db", std::process::id()));
+    let _ = std::fs::remove_file(&path);
+    let profile = ConnectionProfile {
+        name: "saved".into(),
+        kind: dbcraft_config::DbKind::Sqlite,
+        connect_string: format!("{}?create", path.display()),
+        ..Default::default()
+    };
+    let mut h = headless_harness();
+    h.state_mut().test_settings_mut().switch_window_connection = true;
+    h.state_mut().test_set_saved(vec![profile]);
+    h.state_mut().test_open(OpenRequest::Sql {
+        connection: "saved".into(),
+        text: "select 42 as answer".into(),
+        run: false,
+    });
+    h.run_steps(2);
+    assert!(!h.state().test_connected_to("saved"));
+    assert!(h.query_by_label_contains("Connect saved").is_some());
+
+    h.state_mut().test_execute_focused();
+    h.run_steps(2);
+    assert!(!h.state().test_connect_dialog_open(), "no Connect dialog");
+    wait_until(&mut h, "the query", |app| {
+        app.test_connected_to("saved")
+            && app
+                .test_sql_window_ref()
+                .is_some_and(|w| !w.state.results.is_empty())
+    });
+    assert_eq!(
+        h.state().test_focused_connection().as_deref(),
+        Some("saved")
+    );
+    h.run_steps(2);
+    assert!(h.query_by_label_contains("Connect saved").is_none());
+    let _ = std::fs::remove_file(&path);
+}
+
 /// The toolbar's Debug button is enabled only with the cursor in an
 /// anonymous block of a connected SQL window.
 #[test]
