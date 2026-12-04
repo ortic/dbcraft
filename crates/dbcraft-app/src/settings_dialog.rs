@@ -152,10 +152,11 @@ enum Section {
     Debugger,
     InvalidObjects,
     Ai,
+    Updates,
 }
 
 impl Section {
-    const ALL: [Section; 9] = [
+    const ALL: [Section; 10] = [
         Section::Appearance,
         Section::Editor,
         Section::CodeAssist,
@@ -165,6 +166,7 @@ impl Section {
         Section::Debugger,
         Section::InvalidObjects,
         Section::Ai,
+        Section::Updates,
     ];
 
     fn label(self) -> &'static str {
@@ -178,6 +180,7 @@ impl Section {
             Section::Debugger => "Debugger",
             Section::InvalidObjects => "Invalid objects",
             Section::Ai => "AI",
+            Section::Updates => "Updates",
         }
     }
 }
@@ -302,6 +305,7 @@ impl SettingsDialog {
                                 }
                                 Section::InvalidObjects => invalid_objects(ui, settings),
                                 Section::Ai => ai(ui, settings, &mut self.ai),
+                                Section::Updates => updates(ui, settings),
                             });
                     });
                 });
@@ -645,6 +649,30 @@ fn query(ui: &mut Ui, s: &mut Settings) {
             ui.checkbox(&mut s.switch_window_connection, "");
         },
     );
+}
+
+/// New releases from GitHub (#500).
+fn updates(ui: &mut Ui, s: &mut Settings) {
+    let updates = &mut s.updates;
+    row(
+        ui,
+        "New versions",
+        "DbCraft asks GitHub for its latest release at start and once a day, and offers to install it. Help → Check for Updates asks any time.",
+        |ui| {
+            let mut check = updates.check == Some(true);
+            if ui.checkbox(&mut check, "Look for updates").changed() {
+                updates.check = Some(check);
+            }
+        },
+    );
+    if !updates.skip_version.is_empty() {
+        row(ui, "Skipped", "", |ui| {
+            ui.label(format!("Version {}", updates.skip_version));
+            if ui.small_button("Offer it again").clicked() {
+                updates.skip_version.clear();
+            }
+        });
+    }
 }
 
 fn invalid_objects(ui: &mut Ui, s: &mut Settings) {

@@ -60,6 +60,7 @@ mod text_diff;
 mod text_file;
 mod theme;
 mod to_file;
+mod update;
 
 use std::fs::{self, File};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -146,6 +147,8 @@ fn main() -> anyhow::Result<()> {
         )
     });
     drop(workspace);
+    // Once the windows are saved, so a restarted DbCraft finds them.
+    update::run_at_exit();
     if let Err(e) = &result {
         let log = paths
             .as_ref()

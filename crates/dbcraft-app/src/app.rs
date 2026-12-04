@@ -218,6 +218,8 @@ pub struct DbCraftApp {
     history_dialog: HistoryDialog,
     confirm: Option<Confirm>,
     about_open: bool,
+    /// New releases (#500).
+    updater: crate::update::Updater,
     /// Exit was confirmed; don't ask again on the next close request.
     quit_confirmed: bool,
 }
@@ -310,6 +312,7 @@ impl DbCraftApp {
             history_dialog: HistoryDialog::default(),
             confirm: None,
             about_open: false,
+            updater: crate::update::Updater::new(),
             quit_confirmed: false,
         };
         if let Some(ws) = workspace {
@@ -3303,6 +3306,7 @@ impl DbCraftApp {
                 self.save_settings();
             }
             Command::ResetLayout => self.reset_layout(),
+            Command::CheckUpdates => self.updater.check_now(ctx),
             Command::About => self.about_open = true,
             Command::Quit => ctx.send_viewport_cmd(egui::ViewportCommand::Close),
         }
@@ -4395,7 +4399,9 @@ impl DbCraftApp {
                     ],
                 )
             });
-            bar_menu(ui, "Help", |ui| groups(ui, &[&[Command::About]]));
+            bar_menu(ui, "Help", |ui| {
+                groups(ui, &[&[Command::CheckUpdates, Command::About]])
+            });
         });
         if let Some(i) = delete {
             let report = self.user_reports.reports[i].clone();
@@ -5259,6 +5265,13 @@ impl DbCraftApp {
             }
         }
         self.about_ui(ctx);
+        match self.updater.ui(ctx, &mut self.settings) {
+            crate::update::UpdateAction::None => {}
+            crate::update::UpdateAction::SettingsChanged => self.save_settings(),
+            crate::update::UpdateAction::Exit => {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close)
+            }
+        }
     }
 }
 
@@ -5286,6 +5299,7 @@ impl eframe::App for DbCraftApp {
         let modal_open = self.connect_dialog.open
             || self.confirm.is_some()
             || self.about_open
+            || self.updater.asking(&self.settings)
             || self.palette.open
             || self.symbol_picker.open
             || self.reference_list.open

@@ -70,6 +70,19 @@ pub struct Settings {
     pub invalid: InvalidObjectSettings,
     /// The AI assistant.
     pub ai: AiSettings,
+    /// Looking for new releases (#500).
+    pub updates: UpdateSettings,
+}
+
+/// Looking for new DbCraft releases on GitHub (#500).
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct UpdateSettings {
+    /// Look for a new release at start and once a day; `None` until the
+    /// user was asked.
+    pub check: Option<bool>,
+    /// A version the user doesn't want to be told about (`0.19.0`).
+    pub skip_version: String,
 }
 
 /// When code is formatted automatically (all off by default).
@@ -139,6 +152,7 @@ impl Default for Settings {
             keybindings: Default::default(),
             invalid: InvalidObjectSettings::default(),
             ai: AiSettings::default(),
+            updates: UpdateSettings::default(),
         }
     }
 }

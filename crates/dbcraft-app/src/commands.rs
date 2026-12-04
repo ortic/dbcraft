@@ -134,6 +134,7 @@ commands! {
     ZoomOut => "View: Zoom Out",
     ZoomReset => "View: Reset Zoom",
     ResetLayout => "View: Reset Layout",
+    CheckUpdates => "Help: Check for Updates…",
     About => "Help: About DbCraft",
     Quit => "File: Exit",
 }

@@ -6,6 +6,21 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- Updates (#500): DbCraft asks once whether to look for new versions; if
+  so, it asks GitHub for the latest release at start and once a day, and
+  *Help → Check for Updates* asks any time. A new version shows its
+  release notes with *Update now*, *Skip this version* and *Later*.
+  *Update now* downloads the package DbCraft was installed from, in its
+  flavor, checks it against the release's `SHA256SUMS.txt` and puts it
+  in place: the AppImage, the program of a `.tar.gz` or `.zip` and the
+  macOS app are replaced, the `.deb` is installed with apt (the system
+  asks for the password), and the Windows installer or MSI runs once
+  DbCraft exits. Then DbCraft restarts now or uses the new version the
+  next time. Settings → Updates turns it on and off;
+  `DBCRAFT_NO_UPDATE` turns it off for those who distribute DbCraft
+  themselves.
+
 ## [0.18.0] - 2026-12-02
 
 ### Added

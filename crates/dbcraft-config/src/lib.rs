@@ -19,7 +19,7 @@ pub use connections::{ConnectionProfile, Connections, DbKind, Privilege, SshTunn
 pub use settings::{
     AiBackend, AiKind, AiSettings, AppearanceSettings, CursorShape, Density, EditorSettings,
     FormatTriggers, GridSettings, InvalidObjectSettings, InvalidScope, KeymapPreset, ScrollBars,
-    Settings, ThemeChoice,
+    Settings, ThemeChoice, UpdateSettings,
 };
 
 /// Platform directories used by DbCraft.

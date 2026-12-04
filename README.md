@@ -494,6 +494,18 @@ which driver a build uses and the client version it found. Installing one
 flavor replaces the other; settings and connections stay. To build this
 flavor yourself: `cargo build --release --features dbcraft-db/thick`.
 
+**Updates:** on first start DbCraft asks whether to look for new versions
+(Settings → Updates changes it; *Help → Check for Updates* looks any
+time). It asks GitHub's API for the latest release, and nothing else is
+sent. *Update now* downloads the package of the release that matches the
+installed one (format, flavor, architecture), checks its SHA-256 against
+the release's `SHA256SUMS.txt`, and installs it: an AppImage, a `.tar.gz`
+or `.zip`'s program and the macOS app are replaced where they are (their
+folder must be writable), a `.deb` is installed with `pkexec apt-get`,
+and the Windows setup `.exe` or MSI runs silently after DbCraft exits,
+with its administrator prompt. Packages of other origin (a distribution's)
+are updated there. `DBCRAFT_NO_UPDATE=1` turns updates off.
+
 **WSL:** under WSLg, DbCraft opens its window through X11 (Xwayland), since
 WSLg's compositor crashes on Wayland windows like DbCraft's
 ([microsoft/wslg#1386](https://github.com/microsoft/wslg/issues/1386)).

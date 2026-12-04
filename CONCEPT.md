@@ -418,7 +418,7 @@ Custom widget, because egui's `TextEdit` doesn't scale to large files or IDE fea
 ### Packaging
 - [x] Windows MSI/installer, macOS `.dmg` (signed/notarized), Linux AppImage / `.deb` / Flatpak (no Flatpak; signing/notarization only when the secrets are configured)
 - [x] Bundled or guided Instant Client installation (guided: steps shown when the client is missing; not bundled for licensing reasons)
-- [ ] Auto-update check (optional, opt-in)
+- [x] Auto-update check (optional, opt-in) (and installing the update, #500)
 
 ### Accessibility & i18n
 - [ ] Full keyboard navigation
